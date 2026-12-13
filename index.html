@@ -254,11 +254,12 @@ h1 em{font-style:normal;color:var(--teal)}
 <div id="modal" class="modal" hidden></div><div id="toast" class="toast" hidden></div>
 <script>
 const B=[
- {id:'dato-onn',name:'Bandar Dato Onn',short:'Dato Onn',addr:'76, Jalan Perjiranan 2, 81100 Bandar Dato Onn',hours:'Tue closed · 10am–7pm',phone:'013-339 9493',wa:'60133399493',closed:[2]},
- {id:'kota-tinggi',name:'Kota Tinggi',short:'Kota Tinggi',addr:'5 & 7, Jalan Niaga 7, 81900 Kota Tinggi',hours:'Open daily · 10am–7pm',phone:'012-276 1616',wa:'60122761616',closed:[]}
+ {id:'dato-onn',name:'Bandar Dato Onn',short:'Dato Onn',addr:'76, Jalan Perjiranan 2, 81100 Bandar Dato Onn',hours:'Tue closed · 10:30am–6pm',phone:'013-339 9493',wa:'60133399493',closed:[2]},
+ {id:'kota-tinggi',name:'Kota Tinggi',short:'Kota Tinggi',addr:'5 & 7, Jalan Niaga 7, 81900 Kota Tinggi',hours:'Open daily · 10:30am–6pm',phone:'012-276 1616',wa:'60122761616',closed:[]}
 ];
-const S=[['10:00','10:00 – 11:30'],['11:30','11:30 – 13:00'],['13:30','13:30 – 15:00'],['15:00','15:00 – 16:30'],['16:30','16:30 – 18:00']];
-const CAP=3,MAXDAYS=60;
+const SLOT_MIN=90; // each session is 1.5 hours, back to back, last slot ends 6pm
+const S=[['10:30','10:30 – 12:00'],['12:00','12:00 – 13:30'],['13:30','13:30 – 15:00'],['15:00','15:00 – 16:30'],['16:30','16:30 – 18:00']];
+const CAP=1,MAXDAYS=60;
 const $=i=>document.getElementById(i);
 const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=new Date();today.setHours(0,0,0,0);
@@ -333,7 +334,8 @@ const isPendingValid=a=>{
   if(!a||a.status!=='pending_whatsapp'||!a.createdAt) return false;
   try{ return (Date.now() - new Date(a.createdAt).getTime()) < PENDING_HOLD_MIN*60*1000; }catch(e){return false}
 };
-const booked=(b,k,s)=>appts.filter(a=>{
+const booked=(b,k,s,ex)=>appts.filter(a=>{
+  if(ex&&a.id===ex) return false;
   if(a.b!==b||a.date!==k||a.slot!==s) return false;
   if(a.status==='cancelled'||a.status==='expired') return false;
   if(a.status==='pending_whatsapp'&&!isPendingValid(a)) return false;
@@ -478,7 +480,7 @@ document.querySelectorAll('#theme button').forEach(b=>b.onclick=()=>setTheme(b.d
 const m={on:false,unlocked:false,tab:'appts',q:'',date:'',status:'all',stf:'all',br:'all',open:null,del:null,sb:'dato-onn',days:30,pin:false,imp:null};
 const bOf=id=>B.find(x=>x.id===id),slOf=t=>S.find(x=>x[0]===t);
 const ini=n=>String(n||'?').split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
-const sEnd=t=>{const[h,i]=t.split(':').map(Number),e=h*60+i+90;return String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')};
+const sEnd=t=>{const[h,i]=t.split(':').map(Number),e=h*60+i+SLOT_MIN;return String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')};
 const utc=(d,t)=>new Date(d+'T'+t+':00+08:00').toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
 const gcal=a=>'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Kartiar Eyecare - Eye Exam')+'&details='+encodeURIComponent('Name: '+a.name+'\nPhone: '+a.phone+'\nRef: '+a.ref+(a.mandarin?'\nMandarin speaking optom requested':'')+(a.notes?'\nNotes: '+a.notes:''))+'&location='+encodeURIComponent((bOf(a.b)||{addr:''}).addr)+'&dates='+utc(a.date,a.slot)+'/'+utc(a.date,sEnd(a.slot));
 const waLink=a=>{const b=bOf(a.b)||{name:''},s=slOf(a.slot)||[a.slot,a.slot];return 'https://wa.me/'+waNum(a.phone)+'?text='+encodeURIComponent('Hi '+a.name+', confirming your appointment at Kartiar '+b.name+' on '+fmt(a.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' '+s[1])};
@@ -548,7 +550,7 @@ function renderList(){
   <div class="chips"><span class="tag" style="margin:0">${b.short}</span>${a.mandarin?'<span class="chip sm" style="color:#B45309;border-color:#F59E0B66;background:#F59E0B18">🗣 Mandarin</span>':''}<span class="chip sm">${fmt(a.date,{weekday:'short',day:'numeric',month:'short'})}</span><span class="chip sm">${s?s[1]:a.slot}</span>${st?`<span class="chip sm" style="color:${st.color};border-color:${st.color}66;background:${st.color}18">${esc(st.name)}</span>`:'<span class="chip sm warnc">Unassigned</span>'}</div></div>
   ${o?`<div class="adet"><div class="dbox"><div class="mlab" style="margin:0 0 6px">Assign & Status</div><select class="inp" data-chg="staff" data-v="${a.id}">${stfOpts(a.staff)}</select><select class="inp" data-chg="status" data-v="${a.id}" style="margin-top:8px">${opts([['confirmed','Confirmed'],['completed','Completed'],['cancelled','Cancelled'],['no-show','No-show']],a.status)}</select></div>
   <div class="dbox"><div class="mlab" style="margin:0 0 6px">Details</div><div class="mute" style="line-height:1.8">Ref: <b style="color:var(--ink)">${a.ref}</b><br>Language: ${a.mandarin?'<b style="color:var(--ink)">Mandarin speaking optom requested</b>':'—'}<br>Notes: ${a.notes?esc(a.notes):'—'}<br>${esc(b.name)}</div><div class="chips" style="margin-top:10px"><a class="chip dark" target="_blank" rel="noopener" href="${gcal(a)}">GCal</a><a class="chip wa" target="_blank" rel="noopener" href="${waLink(a)}">WhatsApp</a></div></div>
-  <div class="dbox"><div class="mlab" style="margin:0 0 6px">Actions</div>${m.del===a.id?`<div class="warn" style="flex-direction:column;align-items:stretch"><b>Sure delete ${esc(a.name)}?</b><span class="mute">This cannot be undone.</span><span class="chips"><button class="chip dangerb" data-act="delyes" data-v="${a.id}">Yes, delete</button><button class="chip" data-act="delno">No</button></span></div>`:`<div class="chips"><button class="chip danger" data-act="del" data-v="${a.id}">Delete</button><button class="chip" data-act="open" data-v="${a.id}">Close</button></div>`}</div></div>`:''}</div>`}catch(e){return '<div class="arow"><div class="ahead"><div class="am"><b>'+esc(a&&a.name||'?')+'</b><div class="mute">'+esc(a&&a.ref||'')+' · '+esc(a&&a.date||'')+' '+esc(a&&a.slot||'')+' (record has missing data)</div></div></div></div>'}}).join(''):`<div class="note" style="margin:24px;display:grid;gap:12px;place-items:center"><div>No appointments ${hasFilters?`matching filters – ${appts.length} total`:''}</div>${hasFilters?`<div class="chips"><button class="chip dark" data-act="clearf">Clear filters – show all ${appts.length}</button></div>`:''}</div>`;
+  <div class="dbox"><div class="mlab" style="margin:0 0 6px">Actions</div>${m.del===a.id?`<div class="warn" style="flex-direction:column;align-items:stretch"><b>Sure delete ${esc(a.name)}?</b><span class="mute">This cannot be undone.</span><span class="chips"><button class="chip dangerb" data-act="delyes" data-v="${a.id}">Yes, delete</button><button class="chip" data-act="delno">No</button></span></div>`:`<div class="chips"><button class="chip" data-act="resch" data-v="${a.id}">Reschedule</button><button class="chip danger" data-act="del" data-v="${a.id}">Delete</button><button class="chip" data-act="open" data-v="${a.id}">Close</button></div>`}</div></div>`:''}</div>`}catch(e){return '<div class="arow"><div class="ahead"><div class="am"><b>'+esc(a&&a.name||'?')+'</b><div class="mute">'+esc(a&&a.ref||'')+' · '+esc(a&&a.date||'')+' '+esc(a&&a.slot||'')+' (record has missing data)</div></div></div></div>'}}).join(''):`<div class="note" style="margin:24px;display:grid;gap:12px;place-items:center"><div>No appointments ${hasFilters?`matching filters – ${appts.length} total`:''}</div>${hasFilters?`<div class="chips"><button class="chip dark" data-act="clearf">Clear filters – show all ${appts.length}</button></div>`:''}</div>`;
 }
 // ----- Slots -----
 function tabSlots(){
@@ -557,12 +559,12 @@ function tabSlots(){
  <div class="chips" style="align-items:center">${B.map(x=>`<button class="chip" aria-pressed="${m.sb===x.id}" data-act="sb" data-v="${x.id}">${x.short}</button>`).join('')}<span class="seg sm">${[30,60].map(n=>`<button aria-pressed="${m.days===n}" data-act="days" data-v="${n}">${n} Days</button>`).join('')}</span></div></div>
  <div class="gridscroll"><div class="sgrid" style="grid-template-columns:120px repeat(5,minmax(104px,1fr))"><div class="mlab" style="margin:0">Date</div>${S.map(([t])=>`<div class="mlab" style="margin:0">${t}</div>`).join('')}
  ${days.map(k=>{const cl=isClosed(b.id,k);return `<div class="dcell ${cl?'dbad':''}">${fmt(k,{weekday:'short',day:'numeric',month:'short'})}${cl?' <i>CLOSED</i>':''}</div>`+S.map(([t])=>{const n=booked(b.id,k,t),c=capOf(b.id,t),bl=isBlk(b.id,k,t);const cls=bl||n>=c?'cr':n===c-1?'ca':'cg';return `<div class="scell ${cl?'cx':cls}"><span>${cl?'—':bl?'Blocked':n+'/'+c}</span>${cl?'':`<button data-act="blk" data-v="${k}|${t}" aria-label="Block or unblock">⊘</button>`}</div>`}).join('')}).join('')}</div></div></div>
- <div style="display:grid;gap:14px"><div class="panelc"><h4 style="margin:0;font-size:13px">Capacity per Slot · ${b.short}</h4><div class="mute" style="margin:2px 0 12px">Patients per 90-min slot · presets 2/3/4</div>
- ${S.map(([t,l])=>{const c=capOf(b.id,t);return `<div class="capc"><div><b>${l}</b><div class="mute">${c} per slot · ${c===3?'Default':c>3?'High':'Low'}</div></div><div class="step"><button data-act="cap" data-v="${t}|-1">−</button><span>${c}</span><button data-act="cap" data-v="${t}|1">+</button></div><div class="chips">${[2,3,4].map(n=>`<button class="chip sm" aria-pressed="${c===n}" data-act="capset" data-v="${t}|${n}">${n}</button>`).join('')}</div></div>`}).join('')}</div>
+ <div style="display:grid;gap:14px"><div class="panelc"><h4 style="margin:0;font-size:13px">Capacity per Slot · ${b.short}</h4><div class="mute" style="margin:2px 0 12px">Patients per 1.5-hour slot · presets 1/2/3/4</div>
+ ${S.map(([t,l])=>{const c=capOf(b.id,t);return `<div class="capc"><div><b>${l}</b><div class="mute">${c} per slot · ${c===CAP?'Default':c>CAP?'High':'Low'}</div></div><div class="step"><button data-act="cap" data-v="${t}|-1">−</button><span>${c}</span><button data-act="cap" data-v="${t}|1">+</button></div><div class="chips">${[1,2,3,4].map(n=>`<button class="chip sm" aria-pressed="${c===n}" data-act="capset" data-v="${t}|${n}">${n}</button>`).join('')}</div></div>`}).join('')}</div>
  <div class="panelc navy"><h4 class="serif" style="margin:0">Google Calendar Sync</h4><div style="opacity:.65;font-size:12px;margin:6px 0 10px">Each appointment has a GCal button that opens a prefilled event. No API needed.</div><pre class="code">calendar.events.insert({
   summary: "Kartiar Eyecare - Eye Exam",
-  start: { dateTime: "2026-05-14T10:00:00+08:00" },
-  end: { dateTime: "2026-05-14T11:30:00+08:00" }
+  start: { dateTime: "2026-05-14T10:30:00+08:00" },
+  end: { dateTime: "2026-05-14T12:00:00+08:00" }
 });</pre><div class="chips" style="margin-top:10px"><span class="chip sm ghost">Google URL ✓</span><span class="chip sm ghost">No API needed</span></div></div></div></div>`;
 }
 // ----- Staff -----
@@ -608,7 +610,7 @@ function tabSettings(){
   <div class="panelc navy" style="margin-top:16px;padding:16px"><b style="font-size:12px">How to get config</b><ol style="margin:8px 0 0;padding-left:18px;font-size:11px;opacity:.75;line-height:1.7"><li>console.firebase.google.com → New Project</li><li>Firestore → Create database → Test mode → asia-southeast1</li><li>Project Settings → General → Your apps → Web → copy firebaseConfig</li><li>Paste the whole object above → Save Config → Enable ON → Autosync ON</li></ol><div class="mute" style="margin-top:10px;font-size:11px;opacity:.7">When hosted on your domain (not preview), autosync will push appointments, staff, blocks & settings automatically. No need to press Sync every time.</div></div></div></div>
  <div style="display:grid;gap:14px;align-content:start"><div class="panelc navy"><h4 class="serif" style="margin:0">Security note</h4><p style="opacity:.65;font-size:12px;line-height:1.6">The PIN is stored in this browser only and is visible to anyone who views the page code. Customers never see it, since the manager area only opens after login.</p>
   <div style="display:grid;gap:8px"><button class="chip ghost" data-act="backup" style="height:44px;justify-content:center">⬇ Export Backup JSON</button><button class="chip" data-act="clear" style="height:44px;justify-content:center;background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.4);color:#fecaca">Clear all local data</button></div>${m.last?`<div style="opacity:.5;font-size:11px;margin-top:10px">Last export: ${esc(m.last)}</div>`:''}</div>
-  <div class="panelc"><h4 style="margin:0;font-size:13px">Opening Hours</h4><div class="mute" style="line-height:1.8;margin-top:8px">${B.map(x=>`<b style="color:var(--ink)">${x.short}</b>: ${x.hours}`).join('<br>')}<br><br>5 slots × 1.5h: 10:00, 11:30, 13:30, 15:00, 16:30</div></div>
+  <div class="panelc"><h4 style="margin:0;font-size:13px">Opening Hours</h4><div class="mute" style="line-height:1.8;margin-top:8px">${B.map(x=>`<b style="color:var(--ink)">${x.short}</b>: ${x.hours}`).join('<br>')}<br><br>5 slots × 1.5h: 10:30, 12:00, 13:30, 15:00, 16:30</div></div>
   <div class="panelc"><h4 style="margin:0;font-size:13px">Autosync Explained</h4><div class="mute" style="margin-top:8px;line-height:1.6;font-size:12px"><b>Manual:</b> You press Sync Now.<br><b>Instant:</b> After any booking / edit, data auto-pushes in ~1s. No button needed.<br><b>Periodic:</b> Same as instant + background sync every 30s for multi-device safety.<br><br>Once deployed to your own hosting (Vercel / Firebase Hosting / Netlify), autosync works live. In this preview it is saved but blocked by host – status shows error, which is expected.</div></div></div></div>`;
 }
 
@@ -739,6 +741,25 @@ setInterval(()=>{ if(m.unlocked&&fb.enabled&&fb.autosync&&fb.syncMode==='periodi
 (async()=>{ if(fb.enabled){ try{ if(fbParse(fb.raw)){ await fbLoadFromCloud(true); if(!m.on)render(); } }catch(e){} } })();
 setInterval(()=>{ if(m.on&&m.unlocked&&fb.enabled)fbLoadFromCloud(true).catch(()=>{}); },20000);
 
+// ----- Reschedule helper: time options for a date, excluding the appointment being moved -----
+function rsOpts(id,date){
+ const a=appts.find(x=>x.id===id);
+ if(!a||!date)return '<option value="">Pick a date first</option>';
+ const b=bOf(a.b),shut=b.closed.includes(new Date(date+'T00:00:00').getDay()),outRange=date<key(today)||date>key(last);
+ const isT=date===key(today),now=new Date();
+ const rows=S.map(([t,l])=>{
+  const[hh,mm]=t.split(':');
+  const past=isT&&(now.getHours()*60+now.getMinutes()>=+hh*60+ +mm);
+  const blk=isBlk(a.b,date,t);
+  const left=capOf(a.b,t)-booked(a.b,date,t,id);
+  const off=shut||outRange||past||blk||left<=0;
+  const why=(shut||outRange)?'Closed':past?'Passed':blk?'Unavailable':left<=0?'Fully booked':left+' left';
+  return {t,l,off,why};
+ });
+ const firstOk=rows.find(r=>!r.off);
+ const cur=rows.find(r=>!r.off&&date===a.date&&r.t===a.slot)||firstOk;
+ return rows.map(r=>`<option value="${r.t}" ${r.off?'disabled':''} ${cur&&cur.t===r.t?'selected':''}>${r.l} · ${r.why}</option>`).join('');
+}
 // ----- events -----
 function act(a,el){
  const v=el.dataset.v;
@@ -748,6 +769,8 @@ function act(a,el){
   case 'logout':showMgr(false);toast('Logged out');break;
   case 'tab':m.tab=v;m.open=null;m.del=null;renderM();break;
   case 'open':m.open=m.open===v?null:v;m.del=null;renderList();break;
+  case 'resch':{const a=appts.find(x=>x.id===v);if(!a)break;const b=bOf(a.b);modal(`<div class="mh"><h3 class="serif">Reschedule</h3><button class="x" data-act="close" aria-label="Close">✕</button></div><p class="mute" style="margin:0">${esc(a.name)} · ${a.ref} · ${esc(b.short)}</p><p class="mute" style="margin:6px 0 0">Current: ${fmt(a.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})} · ${(slOf(a.slot)||[0,a.slot])[1]}</p><label class="mlab">New date</label><input class="inp" type="date" id="rsd" value="${a.date}" min="${key(today)}" max="${key(last)}" style="width:100%"><label class="mlab">New time</label><select class="inp" id="rss" data-v="${a.id}" style="width:100%">${rsOpts(a.id,a.date)}</select><div class="chips" style="margin-top:16px"><button class="chip" data-act="close" style="flex:1;justify-content:center;height:44px">Cancel</button><button class="chip dark" data-act="reschyes" data-v="${a.id}" style="flex:1;justify-content:center;height:44px">Save new time</button></div>`);break}
+  case 'reschyes':{const a=appts.find(x=>x.id===v),d=$('rsd').value,sel=$('rss'),o=sel&&sel.selectedOptions[0];if(!a)break;if(!d||d<key(today)||d>key(last)){toast('Pick a valid date');break}if(!o||o.disabled||!o.value){toast('That time is not available');break}a.date=d;a.slot=o.value;a.rescheduledAt=new Date().toISOString();persist();closeModal();renderM();fbPushAppt(a);toast('Rescheduled to '+fmt(d,{day:'numeric',month:'short'})+' · '+(slOf(a.slot)||[0,a.slot])[1]);break}
   case 'del':m.del=v;renderList();break;
   case 'delno':m.del=null;renderList();break;
   case 'delyes':{const todel=appts.find(x=>x.id===v); appts=appts.filter(x=>x.id!==v); m.del=null; m.open=null; persist(); renderM(); toast('Deleted'); if(todel) fbDeleteAppt(todel); break};
@@ -798,6 +821,7 @@ document.addEventListener('change',e=>{
  const t=e.target;
  if(t.dataset.chg){const a=appts.find(x=>x.id===t.dataset.v);if(a){if(t.dataset.chg==='staff')a.staff=t.value||null;else a.status=t.value;persist();renderM();fbPushAppt(a);toast(t.dataset.chg==='staff'?'Assignment updated':'Status updated')}return}
  if(t.id==='fd'){m.date=t.value;renderList()}else if(t.id==='fs'){m.status=t.value;renderList()}else if(t.id==='ft'){m.stf=t.value;renderList()}else if(t.id==='fb'){m.br=t.value;renderList()}
+ else if(t.id==='rsd'){const s=$('rss');if(s)s.innerHTML=rsOpts(s.dataset.v,t.value)}
  else if(t.id==='impf'){const f=t.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result),l=Array.isArray(d)?d:d.appointments;if(!Array.isArray(l))throw 0;m.imp={n:l.length,data:d};renderTab()}catch(x){toast('Import parse error: invalid JSON')}};r.readAsText(f)}
 });
 document.addEventListener('input',e=>{
